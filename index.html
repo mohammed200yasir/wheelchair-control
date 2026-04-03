@@ -1,0 +1,832 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+<title>تحكم بالكرسي المتحرك</title>
+<style>
+@import url('https://fonts.googleapis.com/css2?family=Tajawal:wght@400;500;700;900&display=swap');
+
+*{margin:0;padding:0;box-sizing:border-box;-webkit-tap-highlight-color:transparent;user-select:none}
+
+:root{
+  --bg:#0b0f1e;
+  --card:rgba(14,19,42,0.9);
+  --border:rgba(0,200,255,0.12);
+  --cyan:#00d2ff;
+  --purple:#8b5cf6;
+  --red:#ff3860;
+  --green:#00e676;
+  --orange:#ffab00;
+  --text:#e2e8f0;
+  --text2:#64748b;
+  --radius:16px;
+}
+
+body{
+  font-family:'Tajawal',sans-serif;
+  background:var(--bg);
+  color:var(--text);
+  min-height:100dvh;
+  overflow-x:hidden;
+}
+
+/* ===== ANIMATED BACKGROUND ===== */
+body::before{
+  content:'';position:fixed;inset:0;z-index:0;
+  background:
+    radial-gradient(ellipse 600px 600px at 20% 10%,rgba(0,210,255,0.07),transparent),
+    radial-gradient(ellipse 500px 500px at 80% 90%,rgba(139,92,246,0.05),transparent);
+}
+
+/* ===== CONNECTION SCREEN ===== */
+.connect-screen{
+  position:fixed;inset:0;z-index:500;
+  background:var(--bg);
+  display:flex;align-items:center;justify-content:center;
+  flex-direction:column;gap:20px;padding:24px;
+  transition:opacity 0.4s,visibility 0.4s;
+}
+.connect-screen.hidden{opacity:0;visibility:hidden;pointer-events:none}
+.connect-screen h1{
+  font-size:1.8rem;font-weight:900;
+  background:linear-gradient(135deg,var(--cyan),var(--purple));
+  -webkit-background-clip:text;-webkit-text-fill-color:transparent;
+}
+.connect-screen p{color:var(--text2);font-size:0.85rem;text-align:center;max-width:320px;line-height:1.6}
+.ip-input-group{
+  display:flex;gap:8px;direction:ltr;width:100%;max-width:320px;
+}
+.ip-input{
+  flex:1;padding:14px 16px;border-radius:12px;
+  border:1.5px solid var(--border);background:var(--card);
+  color:var(--text);font-family:inherit;font-size:1rem;
+  text-align:center;outline:none;direction:ltr;
+  transition:border-color 0.3s;
+}
+.ip-input:focus{border-color:var(--cyan)}
+.ip-input::placeholder{color:var(--text2)}
+.connect-btn{
+  width:100%;max-width:320px;padding:14px;border-radius:12px;
+  border:none;font-family:inherit;font-size:1rem;font-weight:700;
+  cursor:pointer;transition:all 0.3s;
+  background:linear-gradient(135deg,var(--cyan),var(--purple));
+  color:#fff;
+}
+.connect-btn:active{transform:scale(0.97)}
+.connect-btn:disabled{opacity:0.5;cursor:not-allowed}
+.connect-error{color:var(--red);font-size:0.8rem;min-height:20px;text-align:center}
+.saved-ips{
+  width:100%;max-width:320px;
+}
+.saved-ips-title{font-size:0.7rem;color:var(--text2);margin-bottom:6px;text-align:center}
+.saved-ip-btns{display:flex;gap:6px;flex-wrap:wrap;justify-content:center}
+.saved-ip-btn{
+  padding:6px 14px;border-radius:8px;
+  border:1px solid var(--border);background:var(--card);
+  color:var(--cyan);font-size:0.8rem;font-family:'Tajawal',monospace;
+  cursor:pointer;direction:ltr;
+}
+.saved-ip-btn:active{border-color:var(--cyan);background:rgba(0,210,255,0.1)}
+
+/* ===== MAIN CONTAINER ===== */
+.container{
+  max-width:460px;margin:0 auto;padding:12px 14px;
+  position:relative;z-index:1;
+  padding-bottom:80px;
+}
+
+/* ===== HEADER ===== */
+.header{text-align:center;padding:14px 0 6px}
+.header h1{
+  font-size:1.3rem;font-weight:900;
+  background:linear-gradient(135deg,var(--cyan),var(--purple));
+  -webkit-background-clip:text;-webkit-text-fill-color:transparent;
+}
+.status-bar{
+  display:inline-flex;align-items:center;gap:6px;margin-top:6px;
+  padding:4px 14px;border-radius:20px;
+  background:var(--card);border:1px solid var(--border);
+  font-size:0.72rem;color:var(--text2);
+}
+.status-dot{
+  width:7px;height:7px;border-radius:50%;
+  background:var(--red);transition:all 0.3s;
+}
+.status-dot.on{background:var(--green);box-shadow:0 0 8px var(--green)}
+
+/* ===== ALERTS ===== */
+.alerts{display:flex;gap:8px;margin:10px 0}
+.alert-card{
+  flex:1;padding:10px;border-radius:var(--radius);
+  background:var(--card);border:1px solid var(--border);
+  display:flex;align-items:center;gap:8px;
+  transition:all 0.3s;
+}
+.alert-card.danger{
+  border-color:rgba(255,56,96,0.5);
+  background:rgba(255,56,96,0.08);
+  animation:pulse 1s ease infinite;
+}
+@keyframes pulse{0%,100%{opacity:1}50%{opacity:0.65}}
+.alert-icon{font-size:1.2rem}
+.alert-info{flex:1}
+.alert-label{font-size:0.62rem;color:var(--text2)}
+.alert-val{font-size:0.82rem;font-weight:700}
+.alert-val.safe{color:var(--green)}
+.alert-val.warn{color:var(--red)}
+
+/* ===== MODE TABS ===== */
+.modes{display:flex;gap:8px;margin:10px 0}
+.mode-btn{
+  flex:1;padding:11px 6px;border-radius:13px;
+  border:1px solid var(--border);background:var(--card);
+  color:var(--text2);font-family:inherit;font-size:0.82rem;
+  font-weight:700;cursor:pointer;transition:all 0.25s;
+  display:flex;flex-direction:column;align-items:center;gap:3px;
+}
+.mode-icon{font-size:1.3rem}
+.mode-btn.active{
+  background:linear-gradient(135deg,rgba(0,210,255,0.12),rgba(139,92,246,0.12));
+  border-color:var(--cyan);color:var(--text);
+}
+.mode-btn:active{transform:scale(0.95)}
+
+/* ===== PANELS ===== */
+.panel{display:none;animation:slideUp 0.3s ease}
+.panel.active{display:block}
+@keyframes slideUp{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
+
+/* ===== D-PAD ===== */
+.dpad-wrap{display:flex;justify-content:center;padding:18px 0}
+.dpad{
+  display:grid;grid-template-columns:repeat(3,78px);grid-template-rows:repeat(3,78px);
+  gap:6px;direction:ltr;
+}
+.d-btn{
+  border:1.5px solid var(--border);border-radius:16px;
+  background:var(--card);color:var(--text);font-size:1.5rem;
+  display:flex;align-items:center;justify-content:center;
+  cursor:pointer;transition:all 0.12s;
+  -webkit-user-select:none;
+}
+.d-btn:active,.d-btn.pressed{
+  background:linear-gradient(135deg,rgba(0,210,255,0.2),rgba(139,92,246,0.15));
+  border-color:var(--cyan);transform:scale(0.92);
+  box-shadow:0 0 20px rgba(0,210,255,0.15);
+}
+.d-btn.stop{
+  background:rgba(255,56,96,0.08);border-color:rgba(255,56,96,0.25);
+  color:var(--red);font-size:0.72rem;font-weight:700;font-family:inherit;
+}
+.d-btn.stop:active{
+  background:rgba(255,56,96,0.2);border-color:var(--red);
+}
+.d-empty{visibility:hidden}
+
+/* Speed */
+.speed-box{
+  margin:6px 0 10px;padding:12px 16px;
+  background:var(--card);border:1px solid var(--border);border-radius:var(--radius);
+}
+.speed-row{display:flex;justify-content:space-between;align-items:center;margin-bottom:8px}
+.speed-label{font-size:0.72rem;color:var(--text2)}
+.speed-val{font-size:0.82rem;font-weight:900;color:var(--cyan)}
+input[type=range]{
+  width:100%;-webkit-appearance:none;height:5px;border-radius:3px;outline:none;
+  background:linear-gradient(90deg,var(--cyan),var(--purple));
+}
+input[type=range]::-webkit-slider-thumb{
+  -webkit-appearance:none;width:20px;height:20px;border-radius:50%;
+  background:#fff;cursor:pointer;box-shadow:0 0 8px rgba(0,210,255,0.4);
+}
+
+/* ===== VOICE PANEL ===== */
+.voice-panel{text-align:center;padding:14px 0}
+
+.v-btn{
+  width:120px;height:120px;border-radius:50%;
+  border:3px solid var(--border);background:var(--card);
+  color:var(--cyan);font-size:2.8rem;cursor:pointer;
+  display:flex;align-items:center;justify-content:center;
+  margin:0 auto;transition:all 0.3s;position:relative;
+}
+.v-btn.on{
+  border-color:var(--cyan);
+  background:linear-gradient(135deg,rgba(0,210,255,0.15),rgba(139,92,246,0.15));
+  animation:micPulse 1.5s ease infinite;
+  box-shadow:0 0 30px rgba(0,210,255,0.2);
+}
+.v-btn.on::before{
+  content:'';position:absolute;inset:-10px;border-radius:50%;
+  border:2px solid rgba(0,210,255,0.25);
+  animation:ring 2s ease-out infinite;
+}
+@keyframes ring{0%{transform:scale(1);opacity:1}100%{transform:scale(1.5);opacity:0}}
+@keyframes micPulse{0%,100%{box-shadow:0 0 15px rgba(0,210,255,0.15)}50%{box-shadow:0 0 35px rgba(0,210,255,0.3)}}
+
+.v-status{
+  margin-top:14px;font-size:0.88rem;font-weight:700;
+  color:var(--text2);min-height:22px;
+}
+.v-status.live{color:var(--red)}
+
+.v-heard{
+  margin-top:8px;padding:10px 14px;min-height:44px;
+  background:var(--card);border:1px solid var(--border);border-radius:12px;
+  font-size:0.92rem;color:var(--text);font-weight:500;
+  display:flex;align-items:center;justify-content:center;
+  word-break:break-word;
+}
+
+.v-action{
+  margin-top:6px;padding:8px 14px;min-height:34px;
+  border-radius:10px;font-size:0.82rem;font-weight:700;
+  display:flex;align-items:center;justify-content:center;
+  background:rgba(0,230,118,0.06);border:1px solid rgba(0,230,118,0.15);
+  color:var(--green);
+}
+
+.v-cmds{
+  margin-top:14px;padding:12px;
+  background:var(--card);border:1px solid var(--border);border-radius:var(--radius);
+  text-align:right;
+}
+.v-cmds h3{font-size:0.75rem;color:var(--text2);margin-bottom:6px}
+.cmd-grid{display:grid;grid-template-columns:1fr 1fr;gap:5px}
+.cmd-tag{
+  padding:5px 8px;border-radius:7px;font-size:0.73rem;text-align:center;
+  background:rgba(0,210,255,0.04);border:1px solid rgba(0,210,255,0.08);
+}
+
+.v-log{
+  margin-top:8px;padding:6px 10px;
+  background:rgba(255,255,255,0.02);border:1px solid rgba(255,255,255,0.04);
+  border-radius:8px;font-size:0.6rem;color:var(--text2);
+  text-align:left;direction:ltr;max-height:90px;overflow-y:auto;
+  font-family:monospace;line-height:1.5;
+}
+
+/* ===== EMERGENCY ===== */
+.sos{
+  position:fixed;bottom:18px;left:18px;z-index:100;
+  width:54px;height:54px;border-radius:50%;
+  border:2px solid var(--red);
+  background:rgba(255,56,96,0.1);
+  color:var(--red);font-size:1.4rem;cursor:pointer;
+  display:flex;align-items:center;justify-content:center;
+  box-shadow:0 4px 16px rgba(255,56,96,0.15);
+  transition:all 0.3s;
+}
+.sos:active{transform:scale(0.88);background:rgba(255,56,96,0.25)}
+.sos-label{position:absolute;bottom:-1px;font-size:0.45rem;font-weight:900;font-family:inherit}
+
+/* ===== TOAST ===== */
+.toast{
+  position:fixed;top:18px;left:50%;transform:translateX(-50%) translateY(-80px);
+  padding:9px 18px;border-radius:10px;font-size:0.78rem;font-weight:700;
+  z-index:200;transition:transform 0.35s cubic-bezier(0.34,1.56,0.64,1);
+  font-family:inherit;white-space:nowrap;
+}
+.toast.show{transform:translateX(-50%) translateY(0)}
+.toast.success{background:rgba(0,230,118,0.12);border:1px solid var(--green);color:var(--green)}
+.toast.error{background:rgba(255,56,96,0.12);border:1px solid var(--red);color:var(--red)}
+.toast.warn{background:rgba(255,171,0,0.1);border:1px solid var(--orange);color:var(--orange)}
+</style>
+</head>
+<body>
+
+<!-- ===== CONNECTION SCREEN ===== -->
+<div class="connect-screen" id="connScreen">
+  <h1>🦽 تحكم بالكرسي المتحرك</h1>
+  <p>أدخل عنوان IP الخاص بالـ ESP8266<br>(يظهر في Serial Monitor)</p>
+  <div class="ip-input-group">
+    <input class="ip-input" id="ipInput" type="text" placeholder="192.168.1.100" inputmode="url" autocomplete="off">
+  </div>
+  <div class="connect-error" id="connError"></div>
+  <button class="connect-btn" id="connBtn" onclick="tryConnect()">🔗 اتصال</button>
+  <div class="saved-ips" id="savedIps"></div>
+</div>
+
+<!-- ===== TOAST ===== -->
+<div class="toast" id="toast"></div>
+
+<!-- ===== MAIN APP ===== -->
+<div class="container" id="mainApp" style="display:none">
+
+  <div class="header">
+    <h1>🦽 تحكم بالكرسي المتحرك</h1>
+    <div class="status-bar">
+      <span class="status-dot on" id="sDot"></span>
+      <span id="sTxt">متصل</span>
+    </div>
+  </div>
+
+  <div class="alerts">
+    <div class="alert-card" id="aFront">
+      <span class="alert-icon">⬆️</span>
+      <div class="alert-info">
+        <div class="alert-label">الأمام</div>
+        <div class="alert-val safe" id="fVal">آمن</div>
+      </div>
+    </div>
+    <div class="alert-card" id="aBack">
+      <span class="alert-icon">⬇️</span>
+      <div class="alert-info">
+        <div class="alert-label">الخلف</div>
+        <div class="alert-val safe" id="bVal">آمن</div>
+      </div>
+    </div>
+  </div>
+
+  <div class="modes">
+    <button class="mode-btn active" data-m="manual" onclick="setMode('manual')">
+      <span class="mode-icon">🎮</span>يدوي
+    </button>
+    <button class="mode-btn" data-m="voice" onclick="setMode('voice')">
+      <span class="mode-icon">🎤</span>صوتي
+    </button>
+  </div>
+
+  <!-- MANUAL -->
+  <div class="panel active" id="pManual">
+    <div class="dpad-wrap">
+      <div class="dpad">
+        <div class="d-empty"></div>
+        <button class="d-btn" data-d="F" ontouchstart="cmdOn('F')" ontouchend="cmdOff()" onmousedown="cmdOn('F')" onmouseup="cmdOff()" onmouseleave="cmdOff()">⬆️</button>
+        <div class="d-empty"></div>
+        <button class="d-btn" data-d="L" ontouchstart="cmdOn('L')" ontouchend="cmdOff()" onmousedown="cmdOn('L')" onmouseup="cmdOff()" onmouseleave="cmdOff()">⬅️</button>
+        <button class="d-btn stop" ontouchstart="cmdOn('S')" onmousedown="cmdOn('S')">إيقاف</button>
+        <button class="d-btn" data-d="R" ontouchstart="cmdOn('R')" ontouchend="cmdOff()" onmousedown="cmdOn('R')" onmouseup="cmdOff()" onmouseleave="cmdOff()">➡️</button>
+        <div class="d-empty"></div>
+        <button class="d-btn" data-d="B" ontouchstart="cmdOn('B')" ontouchend="cmdOff()" onmousedown="cmdOn('B')" onmouseup="cmdOff()" onmouseleave="cmdOff()">⬇️</button>
+        <div class="d-empty"></div>
+      </div>
+    </div>
+    <div class="speed-box">
+      <div class="speed-row">
+        <span class="speed-label">⚡ السرعة</span>
+        <span class="speed-val" id="spdVal">70%</span>
+      </div>
+      <input type="range" min="0" max="100" value="70" oninput="setSpd(this.value)">
+    </div>
+  </div>
+
+  <!-- VOICE -->
+  <div class="panel" id="pVoice">
+    <div class="voice-panel">
+      <button class="v-btn" id="vBtn" onclick="toggleVoice()">🎤</button>
+      <div class="v-status" id="vStatus">اضغط للتحدث</div>
+      <div class="v-heard" id="vHeard">بانتظار الأمر الصوتي...</div>
+      <div class="v-action" id="vAction">-</div>
+      <div class="v-cmds">
+        <h3>📋 الأوامر المتاحة:</h3>
+        <div class="cmd-grid">
+          <div class="cmd-tag">🔼 أمام / قدام / روح</div>
+          <div class="cmd-tag">🔽 خلف / وراء / ارجع</div>
+          <div class="cmd-tag">▶️ يمين</div>
+          <div class="cmd-tag">◀️ يسار / شمال</div>
+          <div class="cmd-tag">⏹ قف / توقف / وقف</div>
+          <div class="cmd-tag">⚡ سريع / بطيء</div>
+        </div>
+      </div>
+      <div class="v-log" id="vLog">-- Voice Log --</div>
+    </div>
+  </div>
+
+</div>
+
+<!-- EMERGENCY -->
+<button class="sos" id="sosBtn" style="display:none" onclick="doSOS()">
+  🆘<span class="sos-label">مساعدة</span>
+</button>
+
+<script>
+/* ============================================================
+   GLOBALS
+============================================================ */
+var ws = null, connected = false;
+var curMode = 'manual', curCmd = 'S', speed = 70;
+var repeatTimer = null;
+var voiceOn = false, recog = null, restartTmr = null;
+
+/* ============================================================
+   CONNECTION SCREEN
+============================================================ */
+// Load saved IPs
+(function(){
+  try {
+    var ips = JSON.parse(localStorage.getItem('espIPs') || '[]');
+    if (ips.length) {
+      var c = document.getElementById('savedIps');
+      c.innerHTML = '<div class="saved-ips-title">اتصالات سابقة:</div><div class="saved-ip-btns" id="ipBtns"></div>';
+      var b = document.getElementById('ipBtns');
+      ips.forEach(function(ip) {
+        var btn = document.createElement('button');
+        btn.className = 'saved-ip-btn';
+        btn.textContent = ip;
+        btn.onclick = function() {
+          document.getElementById('ipInput').value = ip;
+          tryConnect();
+        };
+        b.appendChild(btn);
+      });
+    }
+  } catch(e){}
+})();
+
+document.getElementById('ipInput').addEventListener('keyup', function(e) {
+  if (e.key === 'Enter') tryConnect();
+});
+
+function tryConnect() {
+  var ip = document.getElementById('ipInput').value.trim();
+  if (!ip) { document.getElementById('connError').textContent = 'أدخل عنوان IP'; return; }
+
+  var btn = document.getElementById('connBtn');
+  btn.disabled = true;
+  btn.textContent = '⏳ جاري الاتصال...';
+  document.getElementById('connError').textContent = '';
+
+  connectWS(ip);
+}
+
+/* ============================================================
+   WEBSOCKET
+============================================================ */
+function connectWS(ip) {
+  if (ws) { try { ws.close(); } catch(e){} }
+
+  var url = 'ws://' + ip + ':81';
+  log('Connecting to ' + url);
+
+  try {
+    ws = new WebSocket(url);
+  } catch(e) {
+    connFail('فشل الاتصال: ' + e.message);
+    return;
+  }
+
+  var timeout = setTimeout(function() {
+    if (!connected) {
+      try { ws.close(); } catch(e){}
+      connFail('انتهت مهلة الاتصال - تأكد من IP والشبكة');
+    }
+  }, 6000);
+
+  ws.onopen = function() {
+    clearTimeout(timeout);
+    connected = true;
+    log('Connected!');
+
+    // Save IP
+    try {
+      var ips = JSON.parse(localStorage.getItem('espIPs') || '[]');
+      if (ips.indexOf(ip) === -1) { ips.unshift(ip); if (ips.length > 5) ips.pop(); }
+      else { ips.splice(ips.indexOf(ip), 1); ips.unshift(ip); }
+      localStorage.setItem('espIPs', JSON.stringify(ips));
+    } catch(e){}
+
+    // Show main app
+    document.getElementById('connScreen').classList.add('hidden');
+    document.getElementById('mainApp').style.display = '';
+    document.getElementById('sosBtn').style.display = '';
+    document.getElementById('sDot').classList.add('on');
+    document.getElementById('sTxt').textContent = 'متصل';
+    toast('تم الاتصال بنجاح! ✅', 'success');
+    ws.send('SPD:' + speed);
+  };
+
+  ws.onclose = function() {
+    connected = false;
+    document.getElementById('sDot').classList.remove('on');
+    document.getElementById('sTxt').textContent = 'غير متصل';
+    log('Disconnected');
+
+    // Auto-reconnect if we were already connected
+    if (document.getElementById('connScreen').classList.contains('hidden')) {
+      toast('انقطع الاتصال - جاري إعادة المحاولة...', 'error');
+      setTimeout(function() { connectWS(ip); }, 2000);
+    }
+  };
+
+  ws.onerror = function() {
+    clearTimeout(timeout);
+    if (!connected) connFail('فشل الاتصال - تأكد من العنوان');
+  };
+
+  ws.onmessage = function(e) {
+    var d = e.data;
+    if (d.indexOf('IR:') === 0) {
+      var p = d.substring(3).split(',');
+      updateIR(parseInt(p[0]), parseInt(p[1]));
+    }
+  };
+}
+
+function connFail(msg) {
+  document.getElementById('connError').textContent = msg;
+  document.getElementById('connBtn').disabled = false;
+  document.getElementById('connBtn').textContent = '🔗 اتصال';
+}
+
+function send(m) {
+  if (ws && connected) ws.send(m);
+}
+
+/* ============================================================
+   IR OBSTACLES
+============================================================ */
+function updateIR(f, b) {
+  var fc = document.getElementById('aFront'), fv = document.getElementById('fVal');
+  var bc = document.getElementById('aBack'),  bv = document.getElementById('bVal');
+
+  if (f) {
+    fc.classList.add('danger'); fv.textContent = '⚠️ عائق!'; fv.className = 'alert-val warn';
+    if (curCmd === 'F') { send('CMD:S'); toast('عائق أمامي!', 'warn'); }
+  } else {
+    fc.classList.remove('danger'); fv.textContent = 'آمن'; fv.className = 'alert-val safe';
+  }
+  if (b) {
+    bc.classList.add('danger'); bv.textContent = '⚠️ عائق!'; bv.className = 'alert-val warn';
+    if (curCmd === 'B') { send('CMD:S'); toast('عائق خلفي!', 'warn'); }
+  } else {
+    bc.classList.remove('danger'); bv.textContent = 'آمن'; bv.className = 'alert-val safe';
+  }
+}
+
+/* ============================================================
+   MODE SWITCH
+============================================================ */
+function setMode(m) {
+  curMode = m;
+  send('CMD:S'); curCmd = 'S';
+  if (m !== 'voice' && voiceOn) stopVoice();
+  document.querySelectorAll('.mode-btn').forEach(function(b) {
+    b.classList.toggle('active', b.dataset.m === m);
+  });
+  document.querySelectorAll('.panel').forEach(function(p) { p.classList.remove('active'); });
+  document.getElementById(m === 'manual' ? 'pManual' : 'pVoice').classList.add('active');
+}
+
+/* ============================================================
+   MANUAL D-PAD
+============================================================ */
+function cmdOn(d) {
+  curCmd = d;
+  send('CMD:' + d);
+  clearInterval(repeatTimer);
+  if (d !== 'S') repeatTimer = setInterval(function() { send('CMD:' + d); }, 200);
+  document.querySelectorAll('.d-btn').forEach(function(b) {
+    if (b.dataset.d === d) b.classList.add('pressed');
+  });
+}
+
+function cmdOff() {
+  curCmd = 'S'; send('CMD:S');
+  clearInterval(repeatTimer);
+  document.querySelectorAll('.d-btn').forEach(function(b) { b.classList.remove('pressed'); });
+}
+
+function setSpd(v) {
+  speed = parseInt(v);
+  document.getElementById('spdVal').textContent = v + '%';
+  send('SPD:' + v);
+}
+
+/* ============================================================
+   VOICE RECOGNITION (works on HTTPS!)
+============================================================ */
+function toggleVoice() {
+  voiceOn ? stopVoice() : startVoice();
+}
+
+function startVoice() {
+  var SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+  if (!SR) {
+    toast('المتصفح لا يدعم التعرف الصوتي - استخدم Chrome', 'error');
+    return;
+  }
+
+  voiceOn = true;
+  document.getElementById('vBtn').classList.add('on');
+  document.getElementById('vHeard').textContent = 'بانتظار الأمر الصوتي...';
+  document.getElementById('vAction').textContent = '-';
+  log('=== VOICE START ===');
+
+  recog = buildRecog();
+  if (!recog) { stopVoice(); return; }
+
+  try { recog.start(); log('start() OK'); }
+  catch(e) { log('start() error: ' + e.message); scheduleRestart(); }
+}
+
+function stopVoice() {
+  voiceOn = false;
+  clearTimeout(restartTmr);
+  if (recog) { try { recog.abort(); } catch(e){} recog = null; }
+  document.getElementById('vBtn').classList.remove('on');
+  document.getElementById('vStatus').textContent = 'اضغط للتحدث';
+  document.getElementById('vStatus').classList.remove('live');
+  document.getElementById('vHeard').textContent = 'بانتظار الأمر الصوتي...';
+  document.getElementById('vAction').textContent = '-';
+  send('CMD:S'); curCmd = 'S';
+  log('=== VOICE STOP ===');
+}
+
+function buildRecog() {
+  var SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+  if (!SR) return null;
+
+  var r = new SR();
+  r.lang = 'ar';
+  r.continuous = true;
+  r.interimResults = true;
+  r.maxAlternatives = 5;
+
+  r.onstart = function() {
+    log('>> LISTENING');
+    document.getElementById('vStatus').textContent = '🔴 جاري الاستماع... تحدث الآن';
+    document.getElementById('vStatus').classList.add('live');
+  };
+
+  r.onspeechstart = function() {
+    document.getElementById('vHeard').textContent = '🗣️ جاري التعرف...';
+  };
+
+  r.onresult = function(ev) {
+    for (var i = ev.resultIndex; i < ev.results.length; i++) {
+      var res = ev.results[i];
+      var txt = res[0].transcript.trim();
+
+      if (res.isFinal) {
+        log('FINAL: "' + txt + '" (' + Math.round(res[0].confidence * 100) + '%)');
+        document.getElementById('vHeard').textContent = txt;
+
+        // Check all alternatives
+        var matched = false;
+        for (var j = 0; j < res.length; j++) {
+          var alt = res[j].transcript.trim();
+          var cmd = matchCmd(alt);
+          if (cmd) { execVoice(cmd, alt); matched = true; break; }
+        }
+        if (!matched) {
+          document.getElementById('vAction').textContent = '❓ لم يتم التعرف: "' + txt + '"';
+        }
+      } else {
+        // Interim
+        document.getElementById('vHeard').textContent = txt;
+      }
+    }
+  };
+
+  r.onerror = function(ev) {
+    log('ERR: ' + ev.error);
+    if (ev.error === 'not-allowed') {
+      toast('يجب السماح بالمايكروفون!', 'error');
+      stopVoice();
+      return;
+    }
+    if (ev.error === 'audio-capture') {
+      toast('لا يوجد مايكروفون!', 'error');
+      stopVoice();
+      return;
+    }
+    // Other errors (no-speech, network, aborted) -> restart
+  };
+
+  r.onend = function() {
+    log('>> END');
+    if (voiceOn) scheduleRestart();
+  };
+
+  return r;
+}
+
+var restartN = 0;
+function scheduleRestart() {
+  clearTimeout(restartTmr);
+  if (!voiceOn) return;
+  restartN++;
+  var delay = Math.min(restartN * 150, 2000);
+  restartTmr = setTimeout(function() {
+    if (!voiceOn) return;
+    recog = buildRecog();
+    if (recog) {
+      try { recog.start(); log('Restarted #' + restartN); restartN = 0; }
+      catch(e) { log('Restart fail: ' + e.message); scheduleRestart(); }
+    }
+  }, delay);
+}
+
+/* ============================================================
+   COMMAND MATCHING
+============================================================ */
+function matchCmd(text) {
+  if (!text) return null;
+  var c = text.replace(/[\u064B-\u065F\u0670]/g, '');
+  c = c.replace(/[^\u0600-\u06FF\u0750-\u077Fa-zA-Z\s]/g, '').trim();
+  if (!c) return null;
+
+  var map = [
+    ['F', ['امام','أمام','قدام','تقدم','للامام','للأمام','روح','اذهب','اروح','امشي','مام','قدم','تقدم']],
+    ['B', ['خلف','وراء','ورا','ارجع','رجوع','للخلف','ورايي','رجع','وره']],
+    ['R', ['يمين','لليمين','يمينا']],
+    ['L', ['يسار','شمال','لليسار','للشمال','يسارا']],
+    ['S', ['قف','توقف','وقف','اوقف','وقوف','ايقاف','قفه','قفي','خلاص','كف','اقف','قيف','ستوب']],
+    ['FAST', ['سريع','اسرع','بسرعه','بسرعة','زيد','زود']],
+    ['SLOW', ['بطيء','بطي','ابطي','شوي','هدي','ابطأ','هادي']]
+  ];
+
+  var words = c.split(/\s+/);
+  for (var i = 0; i < map.length; i++) {
+    var cmd = map[i][0], kws = map[i][1];
+    for (var j = 0; j < kws.length; j++) {
+      var kw = kws[j];
+      if (c.indexOf(kw) !== -1) return cmd;
+      for (var k = 0; k < words.length; k++) {
+        var w = words[k];
+        if (w === kw) return cmd;
+        if (w.length >= 2 && (kw.indexOf(w) === 0 || w.indexOf(kw) !== -1)) return cmd;
+      }
+    }
+  }
+  return null;
+}
+
+/* ============================================================
+   EXECUTE VOICE COMMAND
+============================================================ */
+var cmdLabels = {
+  F:'⬆️ تحرك للأمام', B:'⬇️ تحرك للخلف',
+  R:'➡️ دوران يمين',  L:'⬅️ دوران يسار',
+  S:'⏹ إيقاف',
+  FAST:'⚡ زيادة السرعة', SLOW:'🐌 تقليل السرعة'
+};
+
+function execVoice(cmd, txt) {
+  log('EXEC: ' + cmd + ' <- "' + txt + '"');
+
+  if (cmd === 'FAST') {
+    speed = Math.min(100, speed + 20);
+    send('SPD:' + speed);
+    document.getElementById('vAction').textContent = cmdLabels.FAST + ' (' + speed + '%)';
+    toast('السرعة: ' + speed + '%', 'success');
+    return;
+  }
+  if (cmd === 'SLOW') {
+    speed = Math.max(20, speed - 20);
+    send('SPD:' + speed);
+    document.getElementById('vAction').textContent = cmdLabels.SLOW + ' (' + speed + '%)';
+    toast('السرعة: ' + speed + '%', 'success');
+    return;
+  }
+
+  curCmd = cmd;
+  send('CMD:' + cmd);
+  document.getElementById('vAction').textContent = cmdLabels[cmd] || cmd;
+  toast(cmdLabels[cmd] || cmd, 'success');
+}
+
+/* ============================================================
+   EMERGENCY
+============================================================ */
+function doSOS() {
+  send('CMD:S'); send('SOS'); curCmd = 'S';
+  toast('🆘 تم إرسال طلب المساعدة!', 'error');
+  if (navigator.vibrate) navigator.vibrate([200,100,200,100,200]);
+}
+
+/* ============================================================
+   UTILS
+============================================================ */
+function toast(msg, type) {
+  var t = document.getElementById('toast');
+  t.textContent = msg;
+  t.className = 'toast ' + type + ' show';
+  setTimeout(function() { t.classList.remove('show'); }, 2500);
+}
+
+function log(m) {
+  console.log('[WC] ' + m);
+  var el = document.getElementById('vLog');
+  if (el) { el.textContent += '\n' + m; el.scrollTop = el.scrollHeight; }
+}
+
+// Keyboard
+document.addEventListener('keydown', function(e) {
+  if (curMode !== 'manual') return;
+  var m = {ArrowUp:'F',ArrowDown:'B',ArrowLeft:'L',ArrowRight:'R',Space:'S'};
+  if (m[e.code]) { e.preventDefault(); cmdOn(m[e.code]); }
+});
+document.addEventListener('keyup', function(e) {
+  if (curMode !== 'manual') return;
+  var m = {ArrowUp:'F',ArrowDown:'B',ArrowLeft:'L',ArrowRight:'R'};
+  if (m[e.code]) { e.preventDefault(); cmdOff(); }
+});
+document.addEventListener('touchmove', function(e) {
+  if (e.target.closest('.dpad')) e.preventDefault();
+}, {passive:false});
+</script>
+</body>
+</html>
